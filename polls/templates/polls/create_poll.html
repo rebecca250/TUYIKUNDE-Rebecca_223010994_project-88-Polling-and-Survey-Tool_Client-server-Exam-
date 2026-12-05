@@ -1,0 +1,171 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Poll</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f2f5f9;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        .create-container {
+            background-color: white;
+            padding: 35px;
+            width: 380px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        h1 {
+            text-align: center;
+            color: #1e3a5f;
+        }
+
+        label {
+            display: block;
+            margin-top: 15px;
+        }
+
+        input {
+            width: 100%;
+            padding: 10px;
+            margin-top: 5px;
+            box-sizing: border-box;
+        }
+
+        button {
+            padding: 12px;
+            margin-top: 15px;
+            background-color: #1e3a5f;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background-color: #2d5986;
+        }
+
+        #createPollForm button {
+            width: 100%;
+        }
+
+        #message {
+            text-align: center;
+            color: #1e3a5f;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="create-container">
+
+    <h1>Create a New Poll</h1>
+
+    <button type="button"
+        onclick="window.location.href='/api/dashboard/'">
+        Back to Dashboard
+    </button>
+
+    <button type="button"
+        id="logoutButton">
+        Logout
+    </button>
+
+    <form id="createPollForm">
+
+        <label>Poll Question</label>
+        <input type="text" id="question" required>
+
+        <label>Option 1</label>
+        <input type="text" class="option" required>
+
+        <label>Option 2</label>
+        <input type="text" class="option" required>
+
+        <label>Option 3</label>
+        <input type="text" class="option">
+
+        <label>Option 4</label>
+        <input type="text" class="option">
+
+        <button type="submit">Create Poll</button>
+
+    </form>
+
+    <p id="message"></p>
+
+</div>
+
+<script>
+    // Check whether the user is logged in
+    const token = sessionStorage.getItem('authToken');
+
+    if (!token) {
+        window.location.replace('/api/login-page/');
+    }
+
+    // Logout functionality
+    document.getElementById('logoutButton')
+        .addEventListener('click', function() {
+            sessionStorage.clear();
+            window.location.replace('/api/login-page/');
+        });
+
+    // Create poll functionality
+    const form = document.getElementById('createPollForm');
+
+    form.addEventListener('submit', async function(event) {
+
+        event.preventDefault();
+
+        const question = document.getElementById('question').value.trim();
+
+        const options = Array.from(
+            document.querySelectorAll('.option')
+        )
+        .map(input => input.value.trim())
+        .filter(value => value !== '');
+
+        try {
+            const response = await fetch('/api/create-poll/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Token ' + token
+                },
+                body: JSON.stringify({
+                    question: question,
+                    options: options
+                })
+            });
+
+            const data = await response.json();
+
+            document.getElementById('message').textContent =
+                data.message || data.error || data.detail || JSON.stringify(data);
+
+            if (response.ok) {
+                form.reset();
+            }
+
+        } catch (error) {
+            document.getElementById('message').textContent =
+                'Unable to connect to the server.';
+        }
+    });
+</script>
+
+</body>
+</html>

@@ -1,0 +1,269 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Polling and Survey Tool - Dashboard</title>
+    <style>
+    body {
+        font-family: Arial, sans-serif;
+        background-color: #f2f5f9;
+        margin: 0;
+        padding: 30px;
+        color: #333;
+    }
+
+    h1 {
+        color: #1e3a5f;
+        text-align: center;
+        margin-bottom: 25px;
+    }
+
+    h2, h3 {
+        color: #1e3a5f;
+    }
+
+    button {
+        background-color: #1e3a5f;
+        color: white;
+        padding: 11px 18px;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        margin: 5px;
+        font-size: 14px;
+        transition: background-color 0.3s;
+    }
+
+    button:hover {
+        background-color: #2d5986;
+        
+    }
+
+.dashboard-actions {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+    margin-bottom: 20px;
+}
+    
+
+    #pollList {
+        max-width: 850px;
+        margin: 25px auto;
+    }
+
+  #pollList > div {
+    background-color: white;
+    padding: 25px;
+    margin: 20px 0;
+    border-radius: 10px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+    border-left: 5px solid #1e3a5f;
+}
+
+#pollList h3 {
+    margin-top: 0;
+    margin-bottom: 20px;
+    font-size: 19px;
+}
+    #pollList label {
+    display: inline-block;
+    padding: 8px 0;
+    cursor: pointer;
+    font-size: 15px;
+}
+
+#pollList input[type="radio"] {
+    margin-right: 10px;
+    accent-color: #1e3a5f;
+}
+    #resultsDisplay {
+        background-color: white;
+        padding: 25px;
+        border-radius: 10px;
+        margin: 20px auto;
+        max-width: 850px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+    }
+</style>
+
+
+</head>
+<body>
+
+  
+<h1>Welcome to your Dashboard</h1>
+
+<div class="dashboard-actions">
+    <button onclick="window.location.href='/api/create-poll-page/'">
+        Create New Poll
+    </button>
+
+    <button id="logoutButton">Logout</button>
+</div>
+
+<p id="welcomeMessage"></p>
+
+
+    <h2>Available Polls</h2>
+
+    <div id="pollList"></div>
+    <h2>Poll Results</h2>
+
+<div id="resultsDisplay"></div>
+
+    <script>
+        document.getElementById('logoutButton').addEventListener('click', function() {
+    sessionStorage.clear();
+    window.location.href = '/api/login-page/';
+});
+        const username = sessionStorage.getItem('username');
+        const token = sessionStorage.getItem('authToken');
+
+        if (!token) {
+            window.location.href = '/api/login-page/';
+        } else {
+            document.getElementById('welcomeMessage').textContent =
+                'Welcome, ' + username + '!';
+        }
+
+        async function loadPolls() {
+            try {
+                const response = await fetch('/api/polls/', {
+                    headers: {
+                        'Authorization': 'Token ' + token
+                    }
+                });
+
+                const polls = await response.json();
+
+                const pollList = document.getElementById('pollList');
+
+pollList.innerHTML = '';
+
+polls.forEach(poll => {
+    const pollDiv = document.createElement('div');
+
+    const question = document.createElement('h3');
+    question.textContent = poll.question;
+
+    pollDiv.appendChild(question);
+
+    poll.options.forEach(option => {
+        const optionLabel = document.createElement('label');
+
+const radio = document.createElement('input');
+radio.type = 'radio';
+radio.name = 'poll_' + poll.id;
+radio.value = option.id;
+
+optionLabel.appendChild(radio);
+optionLabel.appendChild(document.createTextNode(option.label));
+
+pollDiv.appendChild(optionLabel);
+pollDiv.appendChild(document.createElement('br'));
+    });const voteButton = document.createElement('button');
+voteButton.textContent = 'Vote';
+
+voteButton.addEventListener('click', async function() {
+    const selectedOption = document.querySelector(
+        'input[name="poll_' + poll.id + '"]:checked'
+    );
+
+    if (!selectedOption) {
+        alert('Please select an option first.');
+        return;
+    }
+
+    try {
+        const response = await fetch('/api/vote/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Token ' + token
+            },
+            body: JSON.stringify({
+    poll_id: poll.id,
+    option_id: selectedOption.value
+})
+        });
+
+  const data = await response.json();
+
+console.log('Status:', response.status);
+console.log('Response:', data);
+
+alert(JSON.stringify(data));
+
+    } catch (error) {
+        alert('Unable to submit your vote.');
+    }
+});
+
+pollDiv.appendChild(voteButton);
+const resultsButton = document.createElement('button');
+resultsButton.textContent = 'View Results';
+
+resultsButton.addEventListener('click', async function() {
+    try {
+        const response = await fetch(
+            '/api/polls/' + poll.id + '/results/',
+            {
+                headers: {
+                    'Authorization': 'Token ' + token
+                }
+            }
+        );
+
+        const data = await response.json();
+
+        const resultsDisplay = document.getElementById('resultsDisplay');
+
+resultsDisplay.innerHTML = '';
+
+const heading = document.createElement('h3');
+heading.textContent = data.poll;
+resultsDisplay.appendChild(heading);
+
+const total = document.createElement('p');
+total.textContent = 'Total votes: ' + data.total_votes;
+resultsDisplay.appendChild(total);
+
+data.results.forEach(result => {
+    const item = document.createElement('p');
+
+    item.textContent =
+        result.option + ': ' +
+        result.votes + ' votes (' +
+        result.percentage + '%)';
+
+    resultsDisplay.appendChild(item);
+});
+
+    } catch (error) {
+        alert('Unable to load poll results.');
+    }
+});
+
+pollDiv.appendChild(resultsButton);
+    pollList.appendChild(pollDiv);
+});
+
+            } catch (error) {
+                document.getElementById('pollList').textContent =
+                    'Unable to load polls.';
+            }
+        }
+
+        if (token) {
+            loadPolls();
+        }
+    </script>
+
+</body>
+</html>
